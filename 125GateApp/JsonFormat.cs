@@ -1,88 +1,49 @@
-﻿using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
-using System;
+﻿using _125GateApp.Data;
 using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using System.Text;
 
 namespace _125GateApp
 {
-    public class JsonFormat
+    public class CardInfo
     {
+        public string cardnum { get; set; }
+        public string name { get; set; }
+        public string stuid { get; set; }
+        public string sex { get; set; }
+    }
 
-        public static JArray ReadSensorJson()
+    /// <summary>
+    /// 兼容旧版调用入口：内部全部委托给线程安全的 DoorStorage。
+    /// </summary>
+    public static class JsonFormat
+    {
+        public static List<CardInfo> ReadSensorJson()
         {
-            string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "plugin", "125GateApp", "db.json");
-            if (!File.Exists(path)) return new JArray();
-            //string jsonfile = System.Environment.CurrentDirectory + "/Configs.json";
-            string jsonfile = path;
-            using (System.IO.StreamReader file = System.IO.File.OpenText(jsonfile))
+            List<CardOwner> owners = DoorStorage.LoadOwners();
+            List<CardInfo> list = new List<CardInfo>();
+            for (int i = 0; i < owners.Count; i++)
             {
-                using (JsonTextReader reader = new JsonTextReader(file))
+                list.Add(new CardInfo
                 {
-                    JArray o = (JArray)JToken.ReadFrom(reader);
-                    reader.Close();
-                    return o;
-                }
-
+                    cardnum = owners[i].cardnum,
+                    name = owners[i].name,
+                    stuid = owners[i].stuid,
+                    sex = owners[i].sex
+                });
             }
-
+            return list;
         }
 
-
-        /// <summary>
-        /// 写入串口信息
-        /// </summary>
-        /// <param name="name"></param>
-        /// <param name="baud"></param>
-        public static bool AddJson(string cardnum, string name, string stuid,string sex)
+        public static void AddJson(string cardnum, string name, string stuid, string sex)
         {
-            bool OK = true;
-            try
+            DoorStorage.UpsertOwner(new CardOwner
             {
-                JArray ja = null;
-                bool b = false;
-                string jsonfile = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "plugin", "125GateApp", "db.json");
-                Directory.CreateDirectory(Path.GetDirectoryName(jsonfile));
-                if (!File.Exists(jsonfile)) File.WriteAllText(jsonfile, "[]");
-                string json = File.ReadAllText(jsonfile);
-                if (!json.Equals(""))
-
-                    ja = JArray.Parse(json);
-                else
-                    ja = new JArray();
-
-                foreach (JObject j in ja)
-                {
-
-                    if (j["cardnum"].ToString().Equals(cardnum))
-                    {
-                        j["name"] = name;
-                        j["stuid"] = stuid;
-                        j["sex"] = sex;
-                        b = true;
-                        break;
-                    }
-                }
-                if (!b)
-                {
-                    JObject stu = new JObject();
-                    stu["cardnum"] = cardnum;
-                    stu["name"] = name;
-                    stu["stuid"] = stuid;
-                    stu["sex"] = sex;    
-                    ja.Add(stu);
-                }
-                File.WriteAllText(jsonfile, JsonConvert.SerializeObject(ja));
-            }
-            catch {
-                OK = false;
-            }
-            return OK;
+                cardnum = cardnum,
+                name = name,
+                stuid = stuid,
+                sex = sex,
+                dept = "普通人员",
+                enabled = true
+            });
         }
-
-
-
     }
 }

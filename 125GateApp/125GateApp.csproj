@@ -9,9 +9,8 @@
     <AppDesignerFolder>Properties</AppDesignerFolder>
     <RootNamespace>_125GateApp</RootNamespace>
     <AssemblyName>125GateApp</AssemblyName>
-    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
+    <TargetFrameworkVersion>v4.0</TargetFrameworkVersion>
     <FileAlignment>512</FileAlignment>
-    <TargetFrameworkProfile />
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
     <PlatformTarget>AnyCPU</PlatformTarget>
@@ -22,7 +21,6 @@
     <DefineConstants>DEBUG;TRACE</DefineConstants>
     <ErrorReport>prompt</ErrorReport>
     <WarningLevel>4</WarningLevel>
-    <Prefer32Bit>false</Prefer32Bit>
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
     <PlatformTarget>AnyCPU</PlatformTarget>
@@ -32,44 +30,51 @@
     <DefineConstants>TRACE</DefineConstants>
     <ErrorReport>prompt</ErrorReport>
     <WarningLevel>4</WarningLevel>
-    <Prefer32Bit>false</Prefer32Bit>
-  </PropertyGroup>
-  <PropertyGroup>
-    <StartupObject />
   </PropertyGroup>
   <ItemGroup>
     <Reference Include="Interfaces">
-      <HintPath>D:\FTableExp\FTableExp\bin\Interfaces.dll</HintPath>
+      <HintPath>lib\Interfaces.dll</HintPath>
     </Reference>
     <Reference Include="IrisSkin4">
-      <HintPath>D:\FTableExp\FTableExp\bin\IrisSkin4.dll</HintPath>
+      <HintPath>lib\IrisSkin4.dll</HintPath>
     </Reference>
-    <Reference Include="Newtonsoft.Json, Version=4.5.0.0, Culture=neutral, PublicKeyToken=30ad4fe6b2a6aeed, processorArchitecture=MSIL">
-      <SpecificVersion>False</SpecificVersion>
-      <HintPath>D:\FTableExp\FTableExp\bin\Newtonsoft.Json.dll</HintPath>
+    <Reference Include="Newtonsoft.Json">
+      <HintPath>lib\Newtonsoft.Json.dll</HintPath>
     </Reference>
     <Reference Include="System" />
     <Reference Include="System.Core" />
-    <Reference Include="System.Xml.Linq" />
-    <Reference Include="System.Data.DataSetExtensions" />
-    <Reference Include="Microsoft.CSharp" />
     <Reference Include="System.Data" />
-    <Reference Include="System.Deployment" />
     <Reference Include="System.Drawing" />
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Xml" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="Data\DoorEntities.cs" />
+    <Compile Include="Data\DoorStorage.cs" />
     <Compile Include="Form125GateApp.cs">
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="Form125GateApp.Designer.cs">
       <DependentUpon>Form125GateApp.cs</DependentUpon>
     </Compile>
-    <Compile Include="ExtraPages.cs" />
+    <Compile Include="Hardware\DeviceFrameProtocol.cs" />
+    <Compile Include="Hardware\PortTransport.cs" />
     <Compile Include="JsonFormat.cs" />
     <Compile Include="Program.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="Tabs\PlainStyle.cs" />
+    <Compile Include="Tabs\TabCardEnroll.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Tabs\TabDeviceControl.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Tabs\TabGateVerify.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Tabs\TabUserAndRecords.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
     <EmbeddedResource Include="Form125GateApp.resx">
       <DependentUpon>Form125GateApp.cs</DependentUpon>
     </EmbeddedResource>
@@ -95,13 +100,4 @@
     </Compile>
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
-  <!-- To modify your build process, add your task inside one of the targets below and uncomment it. 
-       Other similar extension points exist, see Microsoft.Common.targets.
-  <Target Name="BeforeBuild">
-  </Target>
-  <Target Name="AfterBuild">
-  </Target>
-  -->
 </Project>
-
-

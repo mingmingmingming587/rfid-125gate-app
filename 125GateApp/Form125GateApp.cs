@@ -1,291 +1,209 @@
-﻿using Interfaces;
-using Newtonsoft.Json.Linq;
+﻿using _125GateApp.Data;
+using _125GateApp.Hardware;
+using _125GateApp.Tabs;
 using System;
-using System.Collections.Generic;
-using System.ComponentModel;
-using System.Data;
-using System.Drawing;
-using System.IO.Ports;
-using System.Linq;
-using System.Text;
-using System.Threading;
 using System.Windows.Forms;
 
 namespace _125GateApp
 {
+    /// <summary>
+    /// 主窗体：极简黑白原生风格 4 页结构（设备与串口、卡片注册、门禁验证、用户与记录）。
+    /// </summary>
     public partial class Form125GateApp : Form
     {
+        private readonly PortTransport _transport;
+        private readonly DeviceFrameProtocol _protocol;
+
+        private TabDeviceControl _tabDevice;
+        private TabCardEnroll _tabEnroll;
+        private TabGateVerify _tabVerify;
+        private TabUserAndRecords _tabUsersRecords;
+
         public Form125GateApp()
         {
             InitializeComponent();
-            SetupExtraPages();
-        }
-        private bool isDoor = false;
+            DoorStorage.EnsureStorageFiles();
 
-        private void Form125GateApp_Load(object sender, EventArgs e)
-        {
-            string path = System.Reflection.Assembly.GetExecutingAssembly().Location;
-            path = System.IO.Path.GetDirectoryName(path);
+            _transport = new PortTransport();
+            _protocol = new DeviceFrameProtocol(_transport);
 
-            //获取到文件所在目录
-            //FileInfo finfo = new FileInfo(s);
-            //string path = finfo.DirectoryName;
-            //webBrowser1.Navigate(path + "/实验原理.html");
-            //webBrowser2.Navigate(path + "/关键代码.html");
-            // 串口由设备连接页面显式选择并打开。
+            MountFourTabs();
+            WireEvents();
         }
 
-
-        public void Init_Com(string name, int baud)
+        private void MountFourTabs()
         {
+            _tabDevice = new TabDeviceControl { Dock = DockStyle.Fill };
+            _tabEnroll = new TabCardEnroll { Dock = DockStyle.Fill };
+            _tabVerify = new TabGateVerify { Dock = DockStyle.Fill };
+            _tabUsersRecords = new TabUserAndRecords { Dock = DockStyle.Fill };
 
-            if (ComHelper.openPort(name, baud))
+            _tabDevice.BindServices(_transport, _protocol);
+            _tabEnroll.BindServices(_transport, _protocol);
+            _tabVerify.BindServices(_transport, _protocol);
+            _tabUsersRecords.ReloadAll();
+
+            tpDevice.Controls.Add(_tabDevice);
+            tpEnroll.Controls.Add(_tabEnroll);
+            tpVerify.Controls.Add(_tabVerify);
+            tpUsersRecords.Controls.Add(_tabUsersRecords);
+        }
+
+        private void WireEvents()
+        {
+            _transport.FrameTraced += OnFrameTraced;
+            _transport.StateChanged += OnPortStateChanged;
+            _protocol.CardArrived += OnCardArrived;
+            _protocol.ReplyArrived += OnHardwareReply;
+
+            _tabDevice.OptionsUpdated += delegate
             {
-                //MessageBox.Show("串口打开成功");
-                ComHelper.sp.DataReceived += new SerialDataReceivedEventHandler(sp_DataReceived);
-            }
-        }
+                _tabVerify.SyncOptions();
+                lblStatusHint.Text = "门禁运行参数已更新并生效";
+            };
 
-        private void sp_DataReceived(object sender, SerialDataReceivedEventArgs e)
-        {
-            try
+            _tabEnroll.BeforeHardwareRead += delegate
             {
-                Thread.Sleep(50);
-                //MessageBox.Show("124");//
-                int len = ComHelper.sp.BytesToRead;
-                if (len > 0)
+                _tabVerify.PausePolling();
+            };
+
+            _tabEnroll.OwnersChanged += delegate
+            {
+                _tabUsersRecords.ReloadOwners();
+                lblStatusHint.Text = "人员卡片台账已同步更新";
+            };
+
+            _tabVerify.RecordsChanged += delegate
+            {
+                _tabUsersRecords.ReloadRecords();
+            };
+
+            _tabUsersRecords.RecordsCleared += delegate
+            {
+                _tabVerify.RefreshRecentRecords();
+            };
+
+            _tabUsersRecords.EditOwnerRequested += delegate(object s, CardOwnerEventArgs args)
+            {
+                if (args != null && args.Owner != null)
                 {
-                    byte[] recbuf = new byte[len];
-                    ComHelper.sp.Read(recbuf, 0, len);//读取
-                    //updateMsgsBox(Protocol.byteToHexString(recbuf));
-                    List<byte[]> list = Protocol.bytesHandle(recbuf, len);
-                    foreach (byte[] buf in list)
-                    {
-                        ProtocolModel p = Protocol.byteToProtocolModel(buf, buf.Length);//格式化转换
-                        //判断温度
-                        if (p != null)
-                        {
-                            //判断是否为光线回复信息
-                            if (p.OrderCode[0] == Protocol.SingleCard_ACK[0] && p.OrderCode[1] == Protocol.SingleCard_ACK[1])
-                            {
-                                updateValues(p);
-                            }
-                            else if (p.OrderCode[0] == Protocol.STEPMOTOR_ACK[0] && p.OrderCode[1] == Protocol.STEPMOTOR_ACK[1])
-                            {
-                                updateValues(p);
-                            }
-                            else if (p.OrderCode[0] == Protocol.ACOUSTOALARM_ACK[0] && p.OrderCode[1] == Protocol.ACOUSTOALARM_ACK[1])
-                            {
-                                updateValues(p);
-                            }
-                            updateMsgsBox(Protocol.byteToHexString(buf));
-                        }
-                    }
+                    _tabEnroll.LoadOwnerForEdit(args.Owner);
+                    tabMain.SelectedTab = tpEnroll;
                 }
-            }
-            catch
-            { }
+            };
 
-        }
-
-
-        delegate void upateValue(ProtocolModel p);
-
-        delegate void updateMsgBox(string hexbuf);
-        private void updateMsgsBox(string hexbuf)
-        {
-            tbMsg.Invoke(new updateMsgBox((msg) =>
+            tabMain.SelectedIndexChanged += delegate
             {
-                if (tbMsg.Lines.GetUpperBound(0) >= 200)
-                    tbMsg.Text = "";
+                if (tabMain.SelectedTab != tpVerify)
+                {
+                    _tabVerify.PausePolling();
+                }
+                if (tabMain.SelectedTab == tpUsersRecords)
+                {
+                    _tabUsersRecords.ReloadAll();
+                }
+            };
 
-                tbMsg.AppendText(msg + "\n");
-            }), hexbuf);
-
-
-
+            FormClosing += OnFormClosingHandler;
         }
 
-        private void updateValues(ProtocolModel p)
+        private void OnFrameTraced(object sender, FrameTraceEventArgs e)
         {
-
-            panel1.Invoke(new upateValue((msg) =>
+            if (e == null) return;
+            SafeInvoke(delegate
             {
-                byte[] content = msg.Content;
-
-                //door
-                 if (p.OrderCode[0] == Protocol.STEPMOTOR_ACK[0] && p.OrderCode[1] == Protocol.STEPMOTOR_ACK[1])
+                TextBox box = e.IsOutgoing ? tbSend : tbMsg;
+                if (box.TextLength > 6000)
                 {
-                    if (content[2] == 0x01)
-                    {
-
-                        lbDoorState.Text = "开门成功";
-                    }
-                    else if (content[2] == (byte)0xFF)
-                    {
-
-                        lbDoorState.Text = "门打开失败，检测硬件传感器";
-                    }
-
+                    box.Clear();
                 }
-
-                if (p.OrderCode[0] == Protocol.ACOUSTOALARM_ACK[0] && p.OrderCode[1] == Protocol.ACOUSTOALARM_ACK[1])
+                string prefix = string.IsNullOrEmpty(e.Tag) ? string.Empty : string.Format("[{0}] ", e.Tag);
+                string line = string.Format("{0} {1}{2}", DateTime.Now.ToString("HH:mm:ss"), prefix, e.HexString);
+                if (box.TextLength > 0)
                 {
-                    if (content[2] == 0x01)
-                    {
-                        lbDoorState.Text = "开门失败，该卡未录入";
-
-                    }
-                    else if (content[2] == (byte)0xFF)
-                    {
-
-                        lbDoorState.Text = "声光报警器打开失败";
-                    }
+                    box.AppendText(Environment.NewLine);
                 }
-
-
-                if (p.OrderCode[0] == Protocol.SingleCard_ACK[0] && p.OrderCode[1] == Protocol.SingleCard_ACK[1])
-                {
-                    if (isDoor == false)
-                    {
-                        lbCardZC.Text = Protocol.BytesToString(content);
-                    }
-                    else
-                    {
-                        bool isFindNum = false;
-                        lbDoorCard.Text = Protocol.BytesToString(content);
-                        JArray ja = JsonFormat.ReadSensorJson();
-                        foreach (JObject j in ja)
-                        {
-
-                            if (j["cardnum"].ToString().Equals(lbDoorCard.Text) && (bool?)j["enabled"] != false)
-                            {
-                                lbName.Text = j["name"].ToString();
-                                lbSex.Text = j["sex"].ToString();
-                                isFindNum = true;
-                                lbNum.Text = j["stuid"].ToString();
-                                break;
-                            }
-
-                        }
-                        //Thread.Sleep(1000);
-                        if (isFindNum) ///成功开门
-                        {
-                            ControlStepMotor((byte)0x01, 90);
-                        }
-                        else //失败报警
-                        {
-                            Random r = new Random();
-                            byte comTpye = ConsumeType.getType(ConsumeType.RS485, ConsumeType.WIRED);
-                            byte order = Protocol.getOrder(true, false, false, 2, false);
-                            byte[] local = new byte[4];
-                            byte[] target = { 0x00, 0x00, 0x02, 0x05 };
-
-                            byte[] contentA = { 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 };
-                            byte[] buf = Protocol.sendMsg(comTpye, order, (byte)r.Next(100), local, target, Protocol.ACOUSTOALARM_REQ, contentA);
-                            tbSend.AppendText(Protocol.byteToHexString(buf) + "\n");
-                            ComHelper.sp.Write(buf, 0, buf.Length);
-                        }
-
-                    }
-                }
-                // lbCardMsg.Text = Protocol.BytesToString(content);
-
-
-            }), p);
-
+                box.AppendText(line);
+            });
         }
 
-        private void ControlStepMotor(byte func, int angle)
+        private void OnPortStateChanged(object sender, PortStateEventArgs e)
         {
-            Random r = new Random();
-            byte comTpye = ConsumeType.getType(ConsumeType.RS485, ConsumeType.WIRED);
-            byte order = Protocol.getOrder(true, false, false, 2, false);
-            byte[] local = new byte[4];
-            byte[] target = { 0x00, 0x00, 0x02, 0x0B };
-
-
-            byte[] content = new byte[11];
-            content[0] = func;
-            content[1] = (byte)(angle >> 8);
-            content[2] = (byte)angle;
-            byte[] buf = Protocol.sendMsg(comTpye, order, (byte)r.Next(100), local, target, Protocol.STEPMOTOR_REQ, content);
-            tbSend.AppendText(Protocol.byteToHexString(buf)+"\n");
-            ComHelper.sp.Write(buf, 0, buf.Length);
-        }
-
-
-        private void tabControl2_SelectedIndexChanged(object sender, EventArgs e)
-        {
-            isDoor = tabControl2.SelectedTab == tabPage5;
-        }
-
-     
-
-        private void btnZC_Click(object sender, EventArgs e)
-        {
-            lbZCState.Text = "....";
-            if (!string.IsNullOrWhiteSpace(lbCardZC.Text) && lbCardZC.Text != "..." && lbCardZC.Text != "...." && !tbName.Text.Equals("") && !tbNum.Text.Equals("") && cbSex.SelectedIndex != -1)
+            if (e == null) return;
+            SafeInvoke(delegate
             {
-                if (JsonFormat.AddJson(lbCardZC.Text, tbName.Text, tbNum.Text, cbSex.Text))
-                    lbZCState.Text = "注册成功";
+                _tabDevice.ApplyPortState(e.Connected, e.StatusText);
+                _tabVerify.OnPortStateChanged(e.Connected);
+                lblStatusPort.Text = "串口：" + e.StatusText;
+                lblStatusHint.Text = e.Connected
+                    ? "真实硬件串口已就绪 | 执行机构：步进电机（020B）"
+                    : "串口已断开 | 请在[1. 设备与串口]重新连接";
+            });
+        }
+
+        private void OnCardArrived(object sender, CardArrivedEventArgs e)
+        {
+            if (e == null) return;
+            SafeInvoke(delegate
+            {
+                if (string.Equals(e.Caller, "ENROLL", StringComparison.OrdinalIgnoreCase))
+                {
+                    _tabEnroll.HandleCardArrived(e);
+                }
                 else
-                    lbZCState.Text = "注册失败";
-            }
-            else {
+                {
+                    _tabVerify.HandleCardArrived(e);
+                }
+            });
+        }
 
-                lbZCState.Text = "先填写信息";
+        private void OnHardwareReply(object sender, HardwareReplyEventArgs e)
+        {
+            if (e == null) return;
+            SafeInvoke(delegate
+            {
+                _tabDevice.ShowHardwareReply(e);
+                lblStatusHint.Text = e.Detail;
+            });
+        }
+
+        private void SafeInvoke(MethodInvoker action)
+        {
+            if (IsDisposed || !IsHandleCreated) return;
+            if (InvokeRequired)
+            {
+                try
+                {
+                    BeginInvoke(action);
+                }
+                catch
+                {
+                }
             }
+            else
+            {
+                action();
+            }
+        }
+
+        private void OnFormClosingHandler(object sender, FormClosingEventArgs e)
+        {
+            _tabVerify.PausePolling();
+            _transport.FrameTraced -= OnFrameTraced;
+            _transport.StateChanged -= OnPortStateChanged;
+            _protocol.CardArrived -= OnCardArrived;
+            _protocol.ReplyArrived -= OnHardwareReply;
+            _transport.Dispose();
         }
 
         private void llSendClear_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)
         {
-            tbSend.Text = "";
+            tbSend.Clear();
         }
 
         private void llRecClear_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)
         {
-            tbMsg.Text = "";
+            tbMsg.Clear();
         }
-
-        private void llDoorGetCard_Click(object sender, EventArgs e)
-        {
-            if (!DeviceReady()) return;
-            lbNum.Text = "...";
-            lbName.Text = "...";
-            lbSex.Text = "...";
-            lbDoorState.Text = "...";
-            lbDoorCard.Text = "...";
-            Random r = new Random();
-            byte comTpye = ConsumeType.getType(ConsumeType.RS485, ConsumeType.WIRED);
-            byte order = Protocol.getOrder(true, false, false, 2, false);
-            byte[] local = new byte[4];
-            byte[] target = { 0x00, 0x00, 0x03, 0x01 };
-            byte[] content = { 0x00 };
-            byte[] buf = Protocol.sendMsg(comTpye, order, (byte)r.Next(100), local, target, Protocol.SingleCard_REQ, content);
-            tbSend.AppendText(Protocol.byteToHexString(buf) + "\n");
-            ComHelper.sp.Write(buf, 0, buf.Length);
-        }
-
-        private void llZCGetCard_Click(object sender, EventArgs e)
-        {
-            if (!DeviceReady()) return;
-            lbCardZC.Text = "...";
-            Random r = new Random();
-            byte comTpye = ConsumeType.getType(ConsumeType.RS485, ConsumeType.WIRED);
-            byte order = Protocol.getOrder(true, false, false, 2, false);
-            byte[] local = new byte[4];
-            byte[] target = { 0x00, 0x00, 0x03, 0x01 };
-            byte[] content = { 0x00 };
-            byte[] buf = Protocol.sendMsg(comTpye, order, (byte)r.Next(100), local, target, Protocol.SingleCard_REQ, content);
-            tbSend.AppendText(Protocol.byteToHexString(buf) + "\n");
-            ComHelper.sp.Write(buf, 0, buf.Length);
-        }
-
-        
-
-
-
-
     }
 }
