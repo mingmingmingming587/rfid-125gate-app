@@ -32,7 +32,6 @@ namespace _125GateApp
         {
             if (_protocol == null || string.IsNullOrEmpty(name)) return;
             string err;
-            _protocol.IsSimulationMode = false;
             if (_protocol.OpenPort(name, baud, out err))
             {
                 if (_debugPage != null) _debugPage.LoadCurrentSettingsToUI();
@@ -45,11 +44,10 @@ namespace _125GateApp
             JsonFormat.EnsureInitialized();
             _settings = JsonFormat.LoadSettings();
             _protocol = new GateProtocolService();
-            _protocol.IsSimulationMode = _settings.SimulationMode;
 
             WireProtocolEvents();
             InitializePages();
-            InitializeHardwareOrSimulation();
+            InitializeHardwareConnection();
             UpdateHeaderStatus();
         }
 
@@ -70,13 +68,11 @@ namespace _125GateApp
             _registerPage.CardsChanged += delegate
             {
                 _managePage.RefreshGrid();
-                _monitorPage.RefreshSimulationDropdown();
             };
 
             _managePage.CardsChanged += delegate
             {
                 _registerPage.RefreshRecentList();
-                _monitorPage.RefreshSimulationDropdown();
             };
 
             _monitorPage.LogsUpdated += delegate
@@ -84,19 +80,8 @@ namespace _125GateApp
                 _logsPage.RefreshData();
             };
 
-            _monitorPage.RequestEnableSimulation += delegate
+            _debugPage.ConnectionChanged += delegate
             {
-                SetSimulationMode(true);
-            };
-
-            _debugPage.ModeOrConnectionChanged += delegate
-            {
-                UpdateHeaderStatus();
-            };
-
-            _debugPage.SettingsUpdated += delegate
-            {
-                _monitorPage.SyncSettings();
                 UpdateHeaderStatus();
             };
 
@@ -133,10 +118,6 @@ namespace _125GateApp
                     {
                         _registerPage.HandleCardRead(args);
                     }
-                    else if (args.Source == CardReadSource.DebugTab)
-                    {
-                        _debugPage.HandleDebugCardRead(args);
-                    }
                     else
                     {
                         _monitorPage.HandleCardRead(args);
@@ -149,7 +130,6 @@ namespace _125GateApp
                 SafeUiInvoke(delegate
                 {
                     _monitorPage.HandleMotorAck(args);
-                    _debugPage.HandleMotorOrAlarmResult(args.Message, args.Success);
                 });
             };
 
@@ -158,15 +138,6 @@ namespace _125GateApp
                 SafeUiInvoke(delegate
                 {
                     _monitorPage.HandleAlarmAck(args);
-                    _debugPage.HandleMotorOrAlarmResult(args.Message, args.Success);
-                });
-            };
-
-            _protocol.DeviceCommandCompleted += delegate(object s, DeviceCommandResultEventArgs args)
-            {
-                SafeUiInvoke(delegate
-                {
-                    _debugPage.HandleDeviceCommandResult(args);
                 });
             };
 
@@ -176,70 +147,30 @@ namespace _125GateApp
             };
         }
 
-        private void InitializeHardwareOrSimulation()
+        private void InitializeHardwareConnection()
         {
-            if (_protocol.IsSimulationMode)
-            {
-                _debugPage.SyncSimulationModeFromHost();
-                return;
-            }
-
             ComConfig cfg = JsonFormat.LoadComConfig();
             string err;
             if (!_protocol.OpenPort(cfg.COM, cfg.BAUD, out err))
             {
-                tsLblMessage.Text = "未连接到 " + cfg.COM + "，可在设备连接页打开串口或切换仿真模式";
+                tsLblMessage.Text = "未连接到 " + cfg.COM + "，请在设备连接页选择串口并点击连接";
             }
             _debugPage.LoadCurrentSettingsToUI();
-        }
-
-        private void SetSimulationMode(bool enable)
-        {
-            _protocol.IsSimulationMode = enable;
-            _settings.SimulationMode = enable;
-            JsonFormat.SaveSettings(_settings);
-            _debugPage.SyncSimulationModeFromHost();
-            UpdateHeaderStatus();
         }
 
         private void UpdateHeaderStatus()
         {
             if (_protocol == null) return;
 
-            if (_protocol.IsSimulationMode)
-            {
-                tsLblConn.Text = "当前模式：无硬件仿真";
-                tsLblConn.ForeColor = Color.DarkBlue;
-                tsBtnSwitchSim.Text = "切回实机串口";
-            }
-            else if (_protocol.IsPortOpen)
+            if (_protocol.IsPortOpen)
             {
                 tsLblConn.Text = string.Format("串口已连接：{0} ({1})", _protocol.CurrentPortName, _protocol.CurrentBaudRate);
                 tsLblConn.ForeColor = Color.DarkGreen;
-                tsBtnSwitchSim.Text = "切换仿真模式";
             }
             else
             {
-                tsLblConn.Text = "实机串口未连接";
+                tsLblConn.Text = "串口未连接";
                 tsLblConn.ForeColor = Color.DarkOrange;
-                tsBtnSwitchSim.Text = "切换仿真模式";
-            }
-        }
-
-        private void btnQuickSimToggle_Click(object sender, EventArgs e)
-        {
-            bool nextSim = !_protocol.IsSimulationMode;
-            SetSimulationMode(nextSim);
-
-            if (!nextSim && !_protocol.IsPortOpen)
-            {
-                ComConfig cfg = JsonFormat.LoadComConfig();
-                string err;
-                if (!_protocol.OpenPort(cfg.COM, cfg.BAUD, out err))
-                {
-                    tsLblMessage.Text = err;
-                }
-                _debugPage.LoadCurrentSettingsToUI();
             }
         }
 
@@ -262,7 +193,6 @@ namespace _125GateApp
             }
             else if (tabMain.SelectedTab == tabPageMonitor)
             {
-                _monitorPage.RefreshSimulationDropdown();
                 _monitorPage.RefreshRecentLogs();
             }
             else if (tabMain.SelectedTab == tabPageRegister)

@@ -11,12 +11,10 @@ namespace _125GateApp.Pages
     public class RegisterPage : UserControl
     {
         private readonly GateProtocolService _protocol;
-        private readonly Random _rng = new Random();
 
         private TextBox tbCardNum;
         private CheckBox chkManualCard;
         private Button btnReadCard;
-        private Button btnSimCard;
         private Label lblCardStatus;
 
         private TextBox tbName;
@@ -96,16 +94,13 @@ namespace _125GateApp.Pages
             btnReadCard = new Button { Text = "获取卡号", AutoSize = true, UseVisualStyleBackColor = true };
             btnReadCard.Click += BtnReadCard_Click;
 
-            btnSimCard = new Button { Text = "仿真新卡", AutoSize = true, UseVisualStyleBackColor = true };
-            btnSimCard.Click += BtnSimCard_Click;
-
             chkManualCard = new CheckBox { Text = "手输", AutoSize = true, Margin = new Padding(4, 4, 0, 0) };
             chkManualCard.CheckedChanged += delegate
             {
                 tbCardNum.ReadOnly = !chkManualCard.Checked;
             };
 
-            cardRow.Controls.AddRange(new Control[] { tbCardNum, btnReadCard, btnSimCard, chkManualCard });
+            cardRow.Controls.AddRange(new Control[] { tbCardNum, btnReadCard, chkManualCard });
             form.Controls.Add(cardRow, 1, 0);
 
             // Row 1: 卡号状态
@@ -239,24 +234,6 @@ namespace _125GateApp.Pages
                 lblCardStatus.Text = err;
                 lblCardStatus.ForeColor = Color.DarkRed;
                 RaiseStatus(err);
-            }
-        }
-
-        private void BtnSimCard_Click(object sender, EventArgs e)
-        {
-            string randomCard = "000" + _rng.Next(1000000, 9999999).ToString();
-            _protocol.SimulateNoCard = false;
-            _protocol.SimulatedCardNumber = randomCard;
-
-            if (_protocol.IsSimulationMode)
-            {
-                BtnReadCard_Click(sender, e);
-            }
-            else
-            {
-                tbCardNum.Text = randomCard;
-                lblCardStatus.Text = "已填入测试卡号（当前为实机模式，仅预览填号）";
-                lblCardStatus.ForeColor = Color.DarkOrange;
             }
         }
 

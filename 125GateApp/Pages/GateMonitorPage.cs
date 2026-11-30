@@ -37,10 +37,6 @@ namespace _125GateApp.Pages
         private Button btnManualClose;
         private Button btnStopAlarm;
 
-        private ComboBox cbSimCards;
-        private TextBox tbSimCustomCard;
-        private Button btnSimSwipe;
-
         private Label lblGateBanner;
         private Label lblCountdown;
         private Label lblValCard;
@@ -55,7 +51,6 @@ namespace _125GateApp.Pages
         private DataGridView dgvRecentLogs;
 
         public event EventHandler LogsUpdated;
-        public event EventHandler RequestEnableSimulation;
         public event StatusTextEventHandler StatusMessage;
 
         public GateMonitorPage(GateProtocolService protocol, AppSettings settings)
@@ -64,7 +59,6 @@ namespace _125GateApp.Pages
             _settings = settings;
             InitializeTimers();
             InitializeLayout();
-            RefreshSimulationDropdown();
             RefreshRecentLogs();
             UpdateCountdownLabel();
         }
@@ -93,8 +87,7 @@ namespace _125GateApp.Pages
             TableLayoutPanel root = new TableLayoutPanel();
             root.Dock = DockStyle.Fill;
             root.ColumnCount = 1;
-            root.RowCount = 3;
-            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            root.RowCount = 2;
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
             this.Controls.Add(root);
@@ -102,23 +95,17 @@ namespace _125GateApp.Pages
             // Row 0: 硬件控制栏
             FlowLayoutPanel ctrlBar = CreateControlBar();
             ctrlBar.Dock = DockStyle.Top;
-            ctrlBar.Margin = new Padding(0, 0, 0, 4);
+            ctrlBar.Margin = new Padding(0, 0, 0, 8);
             root.Controls.Add(ctrlBar, 0, 0);
 
-            // Row 1: 无硬件仿真刷卡栏
-            FlowLayoutPanel simBar = CreateSimulationBar();
-            simBar.Dock = DockStyle.Top;
-            simBar.Margin = new Padding(0, 0, 0, 8);
-            root.Controls.Add(simBar, 0, 1);
-
-            // Row 2: 左右分栏
+            // Row 1: 左右分栏
             TableLayoutPanel split = new TableLayoutPanel();
             split.Dock = DockStyle.Fill;
             split.ColumnCount = 2;
             split.RowCount = 1;
             split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 48F));
             split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 52F));
-            root.Controls.Add(split, 0, 2);
+            root.Controls.Add(split, 0, 1);
 
             GroupBox leftInfo = CreatePersonAndStatusGroup();
             leftInfo.Dock = DockStyle.Fill;
@@ -175,43 +162,6 @@ namespace _125GateApp.Pages
                 btnSingleSwipe, chkAutoPoll, lblAngleTitle, cbOpenAngle,
                 chkAutoClose, btnManualOpen, btnManualClose, btnStopAlarm
             });
-            return flow;
-        }
-
-        private FlowLayoutPanel CreateSimulationBar()
-        {
-            FlowLayoutPanel flow = new FlowLayoutPanel();
-            flow.AutoSize = true;
-            flow.WrapContents = true;
-
-            Label lblSimTitle = new Label { Text = "仿真刷卡：", AutoSize = true, Margin = new Padding(0, 6, 4, 0) };
-
-            cbSimCards = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 280, Margin = new Padding(0, 2, 6, 0) };
-            cbSimCards.SelectedIndexChanged += delegate
-            {
-                if (cbSimCards.SelectedIndex >= 0)
-                {
-                    string item = cbSimCards.Text;
-                    if (item.StartsWith("["))
-                    {
-                        tbSimCustomCard.Enabled = false;
-                    }
-                    else
-                    {
-                        tbSimCustomCard.Enabled = true;
-                        int dashIdx = item.IndexOf(' ');
-                        tbSimCustomCard.Text = dashIdx > 0 ? item.Substring(0, dashIdx) : item;
-                    }
-                }
-            };
-
-            Label lblCustom = new Label { Text = "卡号:", AutoSize = true, Margin = new Padding(4, 6, 2, 0) };
-            tbSimCustomCard = new TextBox { Font = UiHelper.MonoFont, Width = 116, Margin = new Padding(0, 2, 6, 0), Text = "0006849456" };
-
-            btnSimSwipe = new Button { Text = "执行模拟刷卡", AutoSize = true, UseVisualStyleBackColor = true };
-            btnSimSwipe.Click += BtnSimSwipe_Click;
-
-            flow.Controls.AddRange(new Control[] { lblSimTitle, cbSimCards, lblCustom, tbSimCustomCard, btnSimSwipe });
             return flow;
         }
 
@@ -307,30 +257,6 @@ namespace _125GateApp.Pages
             }
         }
 
-        public void RefreshSimulationDropdown()
-        {
-            string prev = cbSimCards.Text;
-            cbSimCards.Items.Clear();
-            List<CampusCardRecord> cards = JsonFormat.LoadCards();
-            for (int i = 0; i < cards.Count; i++)
-            {
-                CampusCardRecord c = cards[i];
-                cbSimCards.Items.Add(string.Format("{0} - {1} [{2}/{3}]", c.cardnum, c.name, c.role, c.status));
-            }
-            cbSimCards.Items.Add("0099887766 - [未注册陌生卡]");
-            cbSimCards.Items.Add("[模拟无卡 0xFF]");
-
-            if (!string.IsNullOrEmpty(prev))
-            {
-                int idx = cbSimCards.Items.IndexOf(prev);
-                if (idx >= 0) { cbSimCards.SelectedIndex = idx; return; }
-            }
-            if (cbSimCards.Items.Count > 0)
-            {
-                cbSimCards.SelectedIndex = 0;
-            }
-        }
-
         public void RefreshRecentLogs()
         {
             List<AccessLogEntry> logs = JsonFormat.LoadLogs();
@@ -361,10 +287,10 @@ namespace _125GateApp.Pages
 
             if (chkAutoPoll.Checked)
             {
-                if (!_protocol.IsSimulationMode && !_protocol.IsPortOpen)
+                if (!_protocol.IsPortOpen)
                 {
                     chkAutoPoll.Checked = false;
-                    MessageBox.Show("当前未连接串口，请先打开串口或启用【无硬件仿真模式】后再开启自动轮询。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    MessageBox.Show("当前未连接串口，请先前往【设备连接】页打开串口后再开启自动轮询。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
                 _pollTimer.Interval = Math.Max(300, _settings.PollIntervalMs);
@@ -403,7 +329,7 @@ namespace _125GateApp.Pages
 
         private void TriggerCardScan(string sourceLabel)
         {
-            _pendingSwipeSource = _protocol.IsSimulationMode ? "仿真读卡" : sourceLabel;
+            _pendingSwipeSource = sourceLabel;
             string err;
             if (!_protocol.RequestSingleCard(CardReadSource.GateMonitorTab, out err))
             {
@@ -414,42 +340,6 @@ namespace _125GateApp.Pages
                 }
                 SetBanner(err, Color.DarkRed);
             }
-        }
-
-        private void BtnSimSwipe_Click(object sender, EventArgs e)
-        {
-            if (!_protocol.IsSimulationMode)
-            {
-                DialogResult res = MessageBox.Show(
-                    "当前处于真实串口模式，是否一键切换到【无硬件仿真模式】并立即模拟刷卡？",
-                    "切换到仿真模式",
-                    MessageBoxButtons.YesNo,
-                    MessageBoxIcon.Question);
-                if (res != DialogResult.Yes) return;
-                if (RequestEnableSimulation != null)
-                {
-                    RequestEnableSimulation(this, EventArgs.Empty);
-                }
-            }
-
-            if (cbSimCards.Text == "[模拟无卡 0xFF]")
-            {
-                _protocol.SimulateNoCard = true;
-                _protocol.SimulatedCardNumber = string.Empty;
-            }
-            else
-            {
-                string custom = tbSimCustomCard.Text.Trim();
-                if (!GateProtocolService.IsValidCardNumber(custom))
-                {
-                    MessageBox.Show("请输入 6~12 位数字卡号进行模拟刷卡。", "卡号格式错误", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    return;
-                }
-                _protocol.SimulateNoCard = false;
-                _protocol.SimulatedCardNumber = custom;
-            }
-
-            TriggerCardScan("仿真读卡");
         }
 
         public void HandleCardRead(CardReadEventArgs e)
@@ -494,7 +384,7 @@ namespace _125GateApp.Pages
             _lastDebouncedCard = e.CardNumber;
             _lastSwipeTime = DateTime.Now;
 
-            ProcessAccessCheck(e.CardNumber, e.IsSimulated ? "仿真读卡" : _pendingSwipeSource);
+            ProcessAccessCheck(e.CardNumber, _pendingSwipeSource);
         }
 
         private void ProcessAccessCheck(string cardNumber, string sourceText)

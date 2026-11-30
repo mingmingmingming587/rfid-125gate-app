@@ -196,7 +196,6 @@ namespace _125GateApp.Models
         public int AlarmAutoStopSeconds { get; set; }
         public bool EnableAcoustoAlarm { get; set; }
         public bool EnableOnboardBuzzer { get; set; }
-        public bool SimulationMode { get; set; }
         public string CurrentGateZone { get; set; }
 
         public AppSettings()
@@ -213,7 +212,6 @@ namespace _125GateApp.Models
             AlarmAutoStopSeconds = 3;
             EnableAcoustoAlarm = true;
             EnableOnboardBuzzer = true;
-            SimulationMode = false;
             CurrentGateZone = "实训楼125K实验室";
         }
     }

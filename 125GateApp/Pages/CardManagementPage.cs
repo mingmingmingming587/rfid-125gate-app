@@ -16,7 +16,6 @@ namespace _125GateApp.Pages
         private ComboBox cbFilterRole;
         private ComboBox cbFilterStatus;
         private Button btnRefresh;
-        private Button btnImportDemo;
         private Button btnExportCsv;
 
         private DataGridView dgvCards;
@@ -28,7 +27,6 @@ namespace _125GateApp.Pages
         private ComboBox cbEditRole;
         private ComboBox cbEditDept;
         private ComboBox cbEditZone;
-        private ComboBox cbEditStatus;
         private TextBox tbEditValid;
 
         private Button btnSaveEdit;
@@ -130,16 +128,13 @@ namespace _125GateApp.Pages
             btnRefresh = new Button { Text = "刷新", AutoSize = true, UseVisualStyleBackColor = true };
             btnRefresh.Click += delegate { RefreshGrid(); };
 
-            btnImportDemo = new Button { Text = "导入测试数据", AutoSize = true, UseVisualStyleBackColor = true };
-            btnImportDemo.Click += BtnImportDemo_Click;
-
             btnExportCsv = new Button { Text = "导出 CSV", AutoSize = true, UseVisualStyleBackColor = true };
             btnExportCsv.Click += BtnExportCsv_Click;
 
             filterRow.Controls.AddRange(new Control[]
             {
                 lblSearch, tbSearch, lblRole, cbFilterRole, lblStat, cbFilterStatus,
-                btnRefresh, btnImportDemo, btnExportCsv
+                btnRefresh, btnExportCsv
             });
             layout.Controls.Add(filterRow, 0, 1);
 
@@ -171,10 +166,9 @@ namespace _125GateApp.Pages
             cbEditRole = AddLabeledCombo(row1, "身份:", 88, CampusRoles.All, false);
 
             FlowLayoutPanel row2 = new FlowLayoutPanel { AutoSize = true, WrapContents = true, Margin = new Padding(0) };
-            cbEditDept = AddLabeledCombo(row2, "院系:", 150, CampusDepartments.All, true);
-            cbEditZone = AddLabeledCombo(row2, "门区:", 142, CampusZones.All, false);
-            cbEditStatus = AddLabeledCombo(row2, "状态:", 72, CardStatuses.All, false);
-            tbEditValid = AddLabeledTextBox(row2, "有效期:", 100, false);
+            cbEditDept = AddLabeledCombo(row2, "院系:", 160, CampusDepartments.All, true);
+            cbEditZone = AddLabeledCombo(row2, "门区:", 148, CampusZones.All, false);
+            tbEditValid = AddLabeledTextBox(row2, "有效期:", 108, false);
 
             FlowLayoutPanel actRow = new FlowLayoutPanel { AutoSize = true, WrapContents = true, Margin = new Padding(0, 4, 0, 0) };
             btnSaveEdit = new Button { Text = "保存修改", AutoSize = true, UseVisualStyleBackColor = true };
@@ -298,7 +292,6 @@ namespace _125GateApp.Pages
             SelectCombo(cbEditRole, rec.role);
             cbEditDept.Text = rec.department;
             SelectCombo(cbEditZone, rec.gateZone);
-            SelectCombo(cbEditStatus, rec.status);
             tbEditValid.Text = rec.validUntil;
         }
 
@@ -322,6 +315,7 @@ namespace _125GateApp.Pages
                 return;
             }
 
+            CampusCardRecord existing = JsonFormat.FindCard(cardNum);
             CampusCardRecord rec = new CampusCardRecord
             {
                 cardnum = cardNum,
@@ -331,7 +325,7 @@ namespace _125GateApp.Pages
                 role = cbEditRole.Text,
                 department = string.IsNullOrEmpty(cbEditDept.Text.Trim()) ? CampusDepartments.All[0] : cbEditDept.Text.Trim(),
                 gateZone = cbEditZone.Text,
-                status = cbEditStatus.Text,
+                status = existing != null ? existing.status : CardStatuses.Normal,
                 validUntil = string.IsNullOrEmpty(tbEditValid.Text.Trim()) ? "长期有效" : tbEditValid.Text.Trim()
             };
 
@@ -380,17 +374,6 @@ namespace _125GateApp.Pages
                 RefreshGrid();
                 NotifyCardsChanged("已注销卡片：" + cardNum);
             }
-        }
-
-        private void BtnImportDemo_Click(object sender, EventArgs e)
-        {
-            int added = JsonFormat.ImportDemoCampusCards();
-            RefreshGrid();
-            string msg = added > 0
-                ? string.Format("已导入 {0} 条校园演示测试卡（含学生、教师、挂失卡与禁用卡）。", added)
-                : "校园演示卡已全部存在，未重复导入。";
-            NotifyCardsChanged(msg);
-            MessageBox.Show(msg, "导入完成", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
         private void BtnExportCsv_Click(object sender, EventArgs e)

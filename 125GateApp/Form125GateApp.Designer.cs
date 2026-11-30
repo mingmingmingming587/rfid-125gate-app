@@ -45,7 +45,6 @@
             this.statusStrip1 = new System.Windows.Forms.StatusStrip();
             this.tsLblConn = new System.Windows.Forms.ToolStripStatusLabel();
             this.tsLblMessage = new System.Windows.Forms.ToolStripStatusLabel();
-            this.tsBtnSwitchSim = new System.Windows.Forms.ToolStripButton();
             this.tsBtnToggleProtocol = new System.Windows.Forms.ToolStripButton();
 
             this.tabMain.SuspendLayout();
@@ -173,7 +172,6 @@
             this.statusStrip1.Items.AddRange(new System.Windows.Forms.ToolStripItem[] {
                 this.tsLblConn,
                 this.tsLblMessage,
-                this.tsBtnSwitchSim,
                 this.tsBtnToggleProtocol
             });
 
@@ -186,11 +184,6 @@
             this.tsLblMessage.Spring = true;
             this.tsLblMessage.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
             this.tsLblMessage.Text = "就绪";
-
-            this.tsBtnSwitchSim.Name = "tsBtnSwitchSim";
-            this.tsBtnSwitchSim.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
-            this.tsBtnSwitchSim.Text = "切换仿真模式";
-            this.tsBtnSwitchSim.Click += new System.EventHandler(this.btnQuickSimToggle_Click);
 
             this.tsBtnToggleProtocol.Name = "tsBtnToggleProtocol";
             this.tsBtnToggleProtocol.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
@@ -252,7 +245,6 @@
         private System.Windows.Forms.StatusStrip statusStrip1;
         private System.Windows.Forms.ToolStripStatusLabel tsLblConn;
         private System.Windows.Forms.ToolStripStatusLabel tsLblMessage;
-        private System.Windows.Forms.ToolStripButton tsBtnSwitchSim;
         private System.Windows.Forms.ToolStripButton tsBtnToggleProtocol;
     }
 }
